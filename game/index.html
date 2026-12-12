@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberwick — a lantern maze</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0a1620; color: #f3e9d2; font-family: Georgia, 'Times New Roman', serif;
+         min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 10px 12px; }
+  header { width: 1240px; max-width: 100%; display: flex; align-items: baseline; gap: 18px; padding: 2px 4px 8px; }
+  h1 { font-size: 34px; letter-spacing: 3px; color: #ffd98a; text-shadow: 0 0 18px rgba(255,180,60,.45); }
+  h1 .wick { color: #7fe3c3; }
+  .tagline { font-style: italic; color: #a8c8bd; font-size: 15px; }
+  .goal { margin-left: auto; font-size: 14.5px; color: #ffe9b8; background: #14303a; border: 1px solid #2b5a52;
+          border-radius: 20px; padding: 5px 14px; }
+  main { width: 1240px; max-width: 100%; display: flex; gap: 14px; align-items: stretch; }
+  #stage { position: relative; flex: 0 0 884px; }
+  canvas#maze { display: block; width: 884px; height: 640px; border-radius: 14px;
+                border: 2px solid #2b5a52; box-shadow: 0 10px 40px rgba(0,0,0,.55); background: #10222b; cursor: pointer; }
+  #banner { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+            background: rgba(6,18,24,.55); border-radius: 14px; }
+  #banner.show { display: flex; }
+  .card { background: linear-gradient(160deg, #173b3a, #0f2a33); border: 2px solid #ffd98a; border-radius: 16px;
+          padding: 26px 44px; text-align: center; box-shadow: 0 0 50px rgba(255,190,80,.35); }
+  .card h2 { font-size: 36px; color: #ffd98a; letter-spacing: 2px; }
+  .card .stars { font-size: 34px; color: #ffcf5e; letter-spacing: 8px; margin: 4px 0; }
+  .card p { font-size: 17px; color: #e8f3e4; margin: 3px 0; }
+  aside { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .panel { background: #10262f; border: 1.5px solid #2b5a52; border-radius: 14px; padding: 10px 14px; }
+  .panel h3 { font-size: 13px; letter-spacing: 2.5px; color: #7fe3c3; margin-bottom: 6px; font-family: Verdana, sans-serif; }
+  #hud { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-family: Verdana, sans-serif; }
+  #hud .k { font-size: 11px; letter-spacing: 1.5px; color: #8fb8a8; }
+  #hud .v { font-size: 24px; font-weight: bold; color: #fff3d6; line-height: 1.1; }
+  #hud .v small { font-size: 13px; color: #a8c8bd; font-weight: normal; }
+  .bar { height: 12px; background: #0a1a20; border: 1px solid #2b5a52; border-radius: 7px; overflow: hidden; margin-top: 3px; }
+  .bar > div { height: 100%; border-radius: 7px; transition: width .25s; }
+  #oilFill { background: linear-gradient(90deg, #ff9a3c, #ffd98a); }
+  #mapFill { background: linear-gradient(90deg, #2fae8a, #7fe3c3); }
+  canvas#minimap { display: block; width: 100%; height: 252px; background: #08161d; border-radius: 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: #cfe6d8; font-family: Verdana, sans-serif; }
+  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { font-family: Verdana, sans-serif; font-size: 14px; font-weight: bold; cursor: pointer;
+           background: #1a4540; color: #ffe9b8; border: 1.5px solid #3d8a74; border-radius: 10px; padding: 8px 13px; }
+  button:hover { background: #226055; }
+  button.primary { background: #b87a1e; border-color: #ffd98a; color: #fff7e0; }
+  .keys { font-size: 13.5px; line-height: 1.55; color: #b9d6c8; font-family: Verdana, sans-serif; }
+  .keys b { color: #ffd98a; background: #1a3532; border: 1px solid #2b5a52; border-radius: 5px; padding: 0 6px; }
+  #toast { min-height: 20px; font-style: italic; color: #ffd98a; font-size: 15px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EMBER<span class="wick">WICK</span></h1>
+  <div class="tagline">carry the lantern through the gloaming hedge</div>
+  <div class="goal" id="goal">Gather every ember shard ◆, then reach the EXIT gate</div>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="maze" width="884" height="640"></canvas>
+    <div id="banner"><div class="card">
+      <h2 id="bannerTitle">Gate reached!</h2>
+      <div class="stars" id="bannerStars">★★★</div>
+      <p id="bannerStats"></p>
+      <p id="bannerNote"></p>
+      <p style="margin-top:12px"><button class="primary" id="nextBtn">Next maze →</button></p>
+    </div></div>
+  </div>
+  <aside>
+    <div class="panel"><h3 id="levelName">LEVEL 1 · FIRST HEDGE</h3>
+      <div id="hud">
+        <div><div class="k">TIME</div><div class="v" id="hudTime">0:00.0</div></div>
+        <div><div class="k">STEPS</div><div class="v" id="hudSteps">0 <small id="hudPar"></small></div></div>
+        <div><div class="k">◆ EMBER SHARDS</div><div class="v" id="hudShards">0 / 2</div></div>
+        <div><div class="k">EXPLORED</div><div class="v" id="hudExplored">0%</div></div>
+      </div>
+      <div class="k" style="font-family:Verdana;font-size:11px;letter-spacing:1.5px;color:#8fb8a8;margin-top:6px">LANTERN OIL</div>
+      <div class="bar"><div id="oilFill" style="width:100%"></div></div>
+    </div>
+    <div class="panel"><h3>MAP — FILLS AS YOU EXPLORE</h3>
+      <canvas id="minimap" width="300" height="252"></canvas>
+      <div class="bar"><div id="mapFill" style="width:0%"></div></div>
+    </div>
+    <div class="panel">
+      <div class="legend">
+        <span><span class="dot" style="background:#ffd98a"></span>You + lantern</span>
+        <span><span class="dot" style="background:#ffcf5e"></span>EXIT gate</span>
+        <span><span class="dot" style="background:#ff8a4c"></span>Ember shard</span>
+        <span><span class="dot" style="background:#6ec6ff"></span>Oil flask</span>
+        <span><span class="dot" style="background:#c792ff"></span>Moon gate</span>
+      </div>
+      <div id="toast"></div>
+      <div class="btns">
+        <button id="hintBtn">✦ Hint (+5s)</button>
+        <button id="restartBtn">↺ Restart</button>
+        <button id="levelBtn">Level ▸</button>
+        <button id="soundBtn">🔊 Sound</button>
+      </div>
+      <p class="keys" style="margin-top:8px"><b>←↑↓→</b>/<b>WASD</b> move · <b>Shift</b> dash ·
+        <b>Click</b> a corridor to walk there · <b>H</b> hint · <b>R</b> restart</p>
+    </div>
+  </aside>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
